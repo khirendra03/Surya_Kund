@@ -1,0 +1,21 @@
+{
+  "name": "surya-kund-pavilion",
+  "version": "1.0.0",
+  "description": "Interactive Three.js r186 architectural stepwell and solar pavilion with custom GLSL shaders and Physical spring HUD choreography.",
+  "main": "index.html",
+  "scripts": {
+    "dev": "npx --yes serve . -l 8080",
+    "preview": "python3 -m http.server 8080"
+  },
+  "keywords": [
+    "threejs",
+    "webgl",
+    "glsl",
+    "shaders",
+    "3d-architecture",
+    "stepwell",
+    "interactive-3d"
+  ],
+  "author": "Khirendra Patel",
+  "license": "MIT"
+}
