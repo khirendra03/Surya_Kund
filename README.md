@@ -1,19 +1,18 @@
-# Surya Kund — Architectural Solar & Water Pavilion
+# Surya Kund v2.0 — Architectural Solar & Water Pavilion
 
-An interactive **Three.js (r186)** 3D architectural stepwell and solar pavilion experience featuring custom GLSL shaders, procedural PBR stonework, interactive raycast water ripples, volumetric oculus sun shafts, and an editorial glassmorphic HUD driven by Physical spring motion choreography.
+An interactive **Three.js (r186)** 3D architectural stepwell and solar pavilion featuring custom GLSL shaders, planar water reflections, ripple-coupled underwater caustics, mandala gobo sun shafts, eye-level `WASD` walkthrough navigation, and procedural Web Audio chimes.
 
 ---
 
-## Highlights
+## What's New in v2.0
 
-- **Zero-Asset Procedural Architecture**: Stepped ashlar sandstone basin (*kund*), four corner *chhatris*, descending ritual stairways, west causeway bridge, fluted travertine colonnade, perforated bronze solar oculus canopy, and a gimbal-mounted brass astrolabe.
-- **Custom GLSL Shader Suite**:
-  - **Atmospheric Sky Dome**: Rayleigh/Mie solar scattering, dynamic horizon glow, and solar disc calibrated to live solar elevation.
-  - **Interactive Water Basin**: Multi-wave analytical surface normals, Schlick Fresnel reflections, crisp solar specular glints, and an 8-slot ring buffer for click/tap raycast ripples.
-  - **Volumetric Oculus Shafts & Dust Motes**: Additive-blended light beams aligned dynamically with the sun vector, paired with 340 floating dust particles.
-  - **Submerged Sandstone Caustics (`onBeforeCompile`)**: Extends `MeshStandardMaterial` with a capillary wet shoreline darkening band and animated underwater caustic interference patterns.
-- **Post-Processing Pipeline**: MSAA `EffectComposer` with `RenderPass`, toggleable `UnrealBloomPass`, `OutputPass`, `ACESFilmicToneMapping`, and `PCFShadowMap`.
-- **Editorial HUD & Motion Choreography**: Built with a locked 3-curve Physical spring palette (`--spring-snappy`, `--spring-smooth`, `--ease-snap`), `prefers-reduced-motion` support, live telemetry readout, and Cinema Mode.
+- **Planar Water Reflections & Depth Absorption**: A half-resolution mirrored scene pass renders live reflections of the travertine columns, corner *chhatris*, and glowing shrine lamps across the rippled basin, while depth-modulated water opacity reveals the submerged sandstone steps.
+- **Mandala Gobo Sun Shafts & Surface Clipping**: The volumetric light shafts project the 8-spoke, 2-ring oculus mandala pattern onto the sun-perpendicular beam cross-section and clip cleanly at the water plane and pavilion floor.
+- **Ripple-Coupled Underwater Caustics**: Click/tap water ripples propagate into the sandstone material shader (`onBeforeCompile`), dynamically lensing caustic light rings on the submerged steps directly beneath each expanding wave.
+- **Procedural Cirrus Clouds & Twilight Stars**: The sky dome renders sunlit FBM cirrus wisps across the upper hemisphere and fades in zenith stars as the solar arc drops toward `6°` Amber Dawn/Twilight.
+- **Expanded Stepwell & Sanctuary Architecture**: Adds twin lateral zig-zag stepwell stairways (`InstancedMesh`), pierced diamond *jali* balustrades along the west causeway bridge, eight carved basalt-and-travertine shrine niches with flickering brass *diya* oil lamps, a surrounding courtyard colonnade, and distant desert mesa ridges—all merged via `BufferGeometryUtils.mergeGeometries` for under 20 draw calls.
+- **Eye-Level Walkthrough Mode (`F` / `WASD`)**: Drop onto the west causeway promenade at eye height (`1.68m`) with AABB collision constraints to walk across the bridge and stand beneath the solar oculus.
+- **3D Architectural Hotspot Pins & Web Audio Soundscape**: Interactive 3D-projected pins frame architectural landmarks with editorial notes, paired with optional synthesized water ambience and pentatonic bronze chimes.
 
 ---
 
@@ -21,38 +20,39 @@ An interactive **Three.js (r186)** 3D architectural stepwell and solar pavilion 
 
 | Input | Action |
 | :--- | :--- |
-| **Left-Drag / One-Finger Drag** | Orbit camera around the stepwell |
+| **Left-Drag / One-Finger Drag** | Orbit camera (or look around in Walk mode) |
 | **Right-Drag / Two-Finger Drag** | Pan camera target |
-| **Scroll / Pinch** | Zoom in and out (`4.2m` – `36m`) |
-| **Click / Tap Water** | Spawn concentric physical water ripples |
-| **Solar Elevation Slider** | Scrub sun altitude (`6°` Amber Dawn to `78°` Zenith Noon) |
+| **Scroll / Pinch** | Zoom in and out (`3.8m` – `42m`) |
+| **Click / Tap Water** | Spawn concentric physical water ripples + bronze harmonic chime |
+| **Solar Elevation Slider + Play** | Scrub sun altitude (`6°` – `78°`) or toggle automatic time-lapse |
 | **`1` – `4` Keys** | Switch camera presets (*Overview*, *Stepwell Basin*, *Oculus Shafts*, *Astrolabe*) |
+| **`F` Key** | Toggle eye-level Walkthrough Mode (`W/A/S/D` or Arrow keys to move) |
 | **`H` Key** | Toggle Cinema Mode (hide/show HUD overlay) |
 
 ---
 
 ## Quick Start
 
-Because `index.html` loads Three.js r186 via native ES Module import maps (`cdn.jsdelivr.net`), serve the folder over any local HTTP server:
+Serve the directory over any local HTTP server so the browser resolves the native ES Module import map (`three@0.186.0`):
 
 ```bash
-# Option 1: Python built-in server
+# Option 1: Python built-in HTTP server
 python3 -m http.server 8080
 
 # Option 2: Node / npx serve
 npx serve .
 ```
 
-Then open `http://localhost:8080` in any WebGL 2-capable browser.
+Open `http://localhost:8080` in any WebGL 2-capable desktop or mobile browser.
 
 ---
 
 ## Deploying to GitHub Pages
 
-1. Push all files (`index.html`, `README.md`, `package.json`, `LICENSE`, `.gitignore`) to your GitHub repository.
+1. Push all repository files (`index.html`, `README.md`, `package.json`, `LICENSE`, `.gitignore`) to your GitHub repository.
 2. Open **Settings → Pages** in your repository.
-3. Under **Build and deployment**, select **Deploy from a branch**, choose `main` and `/ (root)`, and click **Save**.
-4. Your live 3D pavilion will be published at `https://<username>.github.io/<repo-name>/`.
+3. Under **Build and deployment**, set **Source** to **Deploy from a branch**, select `main` and `/ (root)`, and click **Save**.
+4. Your live v2.0 scene will be served at `https://<username>.github.io/<repo-name>/`.
 
 ---
 
@@ -60,9 +60,9 @@ Then open `http://localhost:8080` in any WebGL 2-capable browser.
 
 ```text
 surya-kund-pavilion/
-├── index.html      # Self-contained Three.js r186 scene, GLSL shaders, and HUD
-├── README.md       # Documentation, controls, and GitHub Pages guide
-├── package.json    # Optional local dev/preview scripts
+├── index.html      # Self-contained Three.js r186 v2.0 scene, GLSL shaders, audio & HUD
+├── README.md       # Feature guide, keyboard shortcuts, and GitHub Pages deployment
+├── package.json    # Local development & preview scripts
 ├── LICENSE         # MIT License
 └── .gitignore      # Standard OS, editor, and Node ignore rules
 ```
