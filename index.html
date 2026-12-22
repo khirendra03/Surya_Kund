@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Surya Kund v2.0 — Architectural Solar & Water Pavilion</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e11'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23e09f45' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='9' fill='none' stroke='%23e09f45' stroke-width='2.5'/%3E%3Cline x1='32' y1='9' x2='32' y2='55' stroke='%23e09f45' stroke-width='2'/%3E%3Cline x1='9' y1='32' x2='55' y2='32' stroke='%23e09f45' stroke-width='2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -456,6 +457,41 @@
       color: rgba(242, 237, 228, 0.84);
     }
 
+    .inspector-tour-nav {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+      padding-top: 9px;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .inspector-tour-nav.is-visible {
+      display: flex;
+    }
+
+    .tour-progress {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tour-btns {
+      display: inline-flex;
+      gap: 5px;
+    }
+
+    .preloader-error {
+      max-width: 360px;
+      text-align: center;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--ink-muted);
+      padding: 0 20px;
+    }
+
     /* Walk Mode Hint Pill */
     .walk-banner {
       pointer-events: auto;
@@ -751,6 +787,7 @@
           <span>|</span>
           <span id="telemetryFps">60 FPS</span>
         </div>
+        <button class="pill-btn" id="tourModeBtn" type="button" title="Start guided walkthrough tour (T)">Tour</button>
         <button class="pill-btn" id="walkModeBtn" type="button" title="Toggle eye-level walkthrough (F)">Walk: Off</button>
         <button class="pill-btn is-active" id="pinsToggleBtn" type="button">Pins: On</button>
         <button class="pill-btn" id="audioToggleBtn" type="button">Audio: Off</button>
@@ -763,7 +800,7 @@
       <div class="hero-copy">
         <h2 class="hero-headline">Stone, water, and calibrated light.</h2>
         <p class="hero-caption">
-          Click the basin to send ripples and bronze harmonics across planar water reflections, scrub the solar arc to cast mandala god-rays, or switch to Walk mode to cross the jali causeway.
+          Click the basin to send ripples and bronze harmonics across planar water reflections, scrub the solar arc to cast mandala god-rays, or start the guided tour and Walk mode to explore the jali causeway.
         </p>
         <div class="walk-banner" id="walkBanner">
           <span>Walkthrough active:</span>
@@ -783,6 +820,14 @@
         <p class="inspector-body" id="inspectorBody">
           An eight-spoke bronze mandala suspended inside a 3.0m travertine roof aperture splits incoming sunlight into volumetric shafts and tracks seasonal solar altitude across the pavilion deck.
         </p>
+        <div class="inspector-tour-nav" id="inspectorTourNav">
+          <span class="tour-progress" id="tourProgress">Stop 1 / 5</span>
+          <div class="tour-btns">
+            <button class="mini-btn" id="tourPrevBtn" type="button">Prev</button>
+            <button class="mini-btn" id="tourPlayBtn" type="button">Pause</button>
+            <button class="mini-btn" id="tourNextBtn" type="button">Next</button>
+          </div>
+        </div>
       </aside>
     </section>
 
@@ -815,7 +860,7 @@
           <span>Click water for ripples</span>
           <div class="mini-actions">
             <button class="mini-btn" id="pulseRippleBtn" type="button">Pulse basin</button>
-            <button class="mini-btn" id="bloomToggleBtn" type="button">Bloom: On</button>
+            <button class="mini-btn is-active" id="bloomToggleBtn" type="button">Bloom: On</button>
           </div>
         </div>
       </div>
@@ -839,11 +884,22 @@
 
     // 1. Renderer Setup (r186 WebGLRenderer + PCFShadowMap + ACESFilmic)
     const canvas = document.getElementById('viewport');
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      powerPreference: 'high-performance'
-    });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+    } catch (err) {
+      preloaderBar.style.transform = 'scaleX(1)';
+      preloaderBar.style.background = '#c95c48';
+      const msg = document.createElement('p');
+      msg.className = 'preloader-error';
+      msg.textContent = 'WebGL could not be initialized in this browser. Please enable hardware acceleration or use a WebGL 2-capable browser.';
+      preloader.appendChild(msg);
+      throw err;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -851,6 +907,7 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.localClippingEnabled = true;
+    renderer.info.autoReset = false;
 
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x131920, 0.0082);
@@ -1076,8 +1133,6 @@
           }
 
           gl_FragColor = vec4(sky, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
         }
       `
     });
@@ -1257,8 +1312,37 @@
       pushBox(sandstoneGeos, bandW, t.h, t.inner, mid, yCenter, 0);
     });
 
-    // Surrounding Desert Courtyard Plaza & Distant Plateau Horizon Ridge
-    const plazaFloor = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), plazaMat);
+    // Surrounding Desert Courtyard Plaza (with central cutout exposing the stepwell basin)
+    const plazaHalf = 90;
+    const basinHoleHalf = 10.05;
+    const plazaShape = new THREE.Shape();
+    plazaShape.moveTo(-plazaHalf, -plazaHalf);
+    plazaShape.lineTo(plazaHalf, -plazaHalf);
+    plazaShape.lineTo(plazaHalf, plazaHalf);
+    plazaShape.lineTo(-plazaHalf, plazaHalf);
+    plazaShape.closePath();
+
+    const basinHole = new THREE.Path();
+    basinHole.moveTo(-basinHoleHalf, -basinHoleHalf);
+    basinHole.lineTo(-basinHoleHalf, basinHoleHalf);
+    basinHole.lineTo(basinHoleHalf, basinHoleHalf);
+    basinHole.lineTo(basinHoleHalf, -basinHoleHalf);
+    basinHole.closePath();
+    plazaShape.holes.push(basinHole);
+
+    const plazaGeo = new THREE.ShapeGeometry(plazaShape);
+    const plazaUv = plazaGeo.attributes.uv;
+    const plazaPos = plazaGeo.attributes.position;
+    for (let i = 0; i < plazaPos.count; i++) {
+      plazaUv.setXY(
+        i,
+        (plazaPos.getX(i) + plazaHalf) / (plazaHalf * 2),
+        (plazaPos.getY(i) + plazaHalf) / (plazaHalf * 2)
+      );
+    }
+    plazaUv.needsUpdate = true;
+
+    const plazaFloor = new THREE.Mesh(plazaGeo, plazaMat);
     plazaFloor.rotation.x = -Math.PI / 2;
     plazaFloor.position.y = 0.02;
     plazaFloor.receiveShadow = true;
@@ -1414,10 +1498,10 @@
     jaliInstMesh.instanceMatrix.needsUpdate = true;
     architectureGroup.add(jaliInstMesh);
 
-    // 8 Fluted Columns Supporting the Solar Oculus Roof
+    // Fluted Columns Supporting the Solar Oculus Roof (twin portal columns frame the west causeway)
     const pavilionCols = [
       [-2.45, -2.45], [0, -2.55], [2.45, -2.45],
-      [-2.55, 0],                   [2.55, 0],
+      [-2.55, -1.18], [-2.55, 1.18], [2.55, 0],
       [-2.45, 2.45],  [0, 2.55],  [2.45, 2.45]
     ];
     pavilionCols.forEach(([px, pz]) => {
@@ -1445,14 +1529,14 @@
     const diyaFlames = [];
     const nicheLights = [];
     const shrineConfigs = [
-      { pos: [-5.8, 0.78, -8.85], rotY: 0 },
-      { pos: [5.8, 0.78, -8.85], rotY: 0 },
-      { pos: [-5.8, 0.78, 8.85], rotY: Math.PI },
-      { pos: [5.8, 0.78, 8.85], rotY: Math.PI },
-      { pos: [-8.85, 0.78, -5.8], rotY: Math.PI / 2 },
-      { pos: [-8.85, 0.78, 5.8], rotY: Math.PI / 2 },
-      { pos: [8.85, 0.78, -5.8], rotY: -Math.PI / 2 },
-      { pos: [8.85, 0.78, 5.8], rotY: -Math.PI / 2 }
+      { pos: [-5.8, 0.555, -8.85], rotY: 0 },
+      { pos: [5.8, 0.555, -8.85], rotY: 0 },
+      { pos: [-5.8, 0.555, 8.85], rotY: Math.PI },
+      { pos: [5.8, 0.555, 8.85], rotY: Math.PI },
+      { pos: [-8.85, 0.555, -5.8], rotY: Math.PI / 2 },
+      { pos: [-8.85, 0.555, 5.8], rotY: Math.PI / 2 },
+      { pos: [8.85, 0.555, -5.8], rotY: -Math.PI / 2 },
+      { pos: [8.85, 0.555, 5.8], rotY: -Math.PI / 2 }
     ];
 
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xffc86b });
@@ -1686,8 +1770,6 @@
           float alpha = mix(baseAlpha, 0.94, fresnel);
 
           gl_FragColor = vec4(col, alpha);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
         }
       `
     });
@@ -1770,8 +1852,6 @@
 
           float intensity = edgeFade * verticalFade * surfaceFade * rays * 0.20 * uSunIntensity;
           gl_FragColor = vec4(uSunColor * intensity, intensity);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
         }
       `
     });
@@ -1843,8 +1923,6 @@
           float soft = pow(1.0 - d * 2.0, 2.0);
           float a = soft * vAlpha * 0.72 * uSunIntensity;
           gl_FragColor = vec4(uSunColor * 1.3, a);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
         }
       `
     });
@@ -1856,8 +1934,8 @@
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(2048, 2048);
     sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 52;
-    const dCam = 14.5;
+    sunLight.shadow.camera.far = 64;
+    const dCam = 19.5;
     sunLight.shadow.camera.left = -dCam;
     sunLight.shadow.camera.right = dCam;
     sunLight.shadow.camera.top = dCam;
@@ -2109,8 +2187,138 @@
     const inspectorTitle = document.getElementById('inspectorTitle');
     const inspectorBody = document.getElementById('inspectorBody');
     const inspectorCloseBtn = document.getElementById('inspectorCloseBtn');
+    const inspectorTourNav = document.getElementById('inspectorTourNav');
+    const tourProgress = document.getElementById('tourProgress');
+    const tourPrevBtn = document.getElementById('tourPrevBtn');
+    const tourPlayBtn = document.getElementById('tourPlayBtn');
+    const tourNextBtn = document.getElementById('tourNextBtn');
+    const tourModeBtn = document.getElementById('tourModeBtn');
+
+    // Simple Guided Tour Walkthrough (5 ordered stops)
+    const tourStops = [
+      {
+        tag: '01 / SANCTUARY OVERVIEW',
+        title: 'Surya Kund Courtyard',
+        body: 'An architectural stepwell and solar pavilion enclosed by a 34m sandstone cloister and four corner chhatris. Use the Solar elevation slider to sweep from Amber Dawn to Zenith Noon.',
+        camPos: cameraPresets[0].pos.clone(),
+        camTarget: cameraPresets[0].target.clone(),
+        hotspotIdx: -1
+      },
+      {
+        tag: '02 / WEST PROMENADE',
+        title: hotspots[3].title,
+        body: hotspots[3].body,
+        camPos: hotspots[3].camPos.clone(),
+        camTarget: hotspots[3].camTarget.clone(),
+        hotspotIdx: 3
+      },
+      {
+        tag: '03 / ZENITH APERTURE',
+        title: hotspots[0].title,
+        body: hotspots[0].body,
+        camPos: hotspots[0].camPos.clone(),
+        camTarget: hotspots[0].camTarget.clone(),
+        hotspotIdx: 0
+      },
+      {
+        tag: '04 / EQUATORIAL INSTRUMENT',
+        title: hotspots[1].title,
+        body: hotspots[1].body,
+        camPos: hotspots[1].camPos.clone(),
+        camTarget: hotspots[1].camTarget.clone(),
+        hotspotIdx: 1
+      },
+      {
+        tag: '05 / SUBMERGED GEOMETRY',
+        title: hotspots[2].title,
+        body: hotspots[2].body,
+        camPos: hotspots[2].camPos.clone(),
+        camTarget: hotspots[2].camTarget.clone(),
+        hotspotIdx: 2,
+        rippleOnArrive: true
+      }
+    ];
+
+    let tourActive = false;
+    let tourAutoPlaying = true;
+    let tourIndex = 0;
+    let tourTimer = 0;
+    const TOUR_INTERVAL = 6.5;
+
+    function updateTourUI() {
+      tourModeBtn.textContent = tourActive ? 'Tour: On' : 'Tour';
+      tourModeBtn.classList.toggle('is-active', tourActive);
+      inspectorTourNav.classList.toggle('is-visible', tourActive);
+      tourProgress.textContent = `Stop ${tourIndex + 1} / ${tourStops.length}`;
+      tourPlayBtn.textContent = tourAutoPlaying ? 'Pause' : 'Auto';
+      tourPlayBtn.classList.toggle('is-active', tourAutoPlaying);
+    }
+
+    function stopTour() {
+      if (!tourActive) return;
+      tourActive = false;
+      tourTimer = 0;
+      updateTourUI();
+    }
+
+    function goToTourStop(idx) {
+      const stopCount = tourStops.length;
+      tourIndex = ((idx % stopCount) + stopCount) % stopCount;
+      tourTimer = 0;
+      const stop = tourStops[tourIndex];
+      if (walkMode) setWalkMode(false);
+
+      hotspotPins.forEach((p, i) => p.classList.toggle('is-active', i === stop.hotspotIdx));
+      camButtons.forEach((b, i) => b.classList.toggle('is-active', tourIndex === 0 && i === 0));
+
+      inspectorTag.textContent = stop.tag;
+      inspectorTitle.textContent = stop.title;
+      inspectorBody.textContent = stop.body;
+      inspectorCard.classList.add('is-open');
+      updateTourUI();
+
+      if (stop.rippleOnArrive) {
+        triggerWaterRipple(2.2, -5.8, 1.15);
+        playBronzeChime(0.85);
+      }
+
+      if (reducedMotion) {
+        camera.position.copy(stop.camPos);
+        controls.target.copy(stop.camTarget);
+        controls.update();
+        cameraTransition = null;
+      } else {
+        cameraTransition = {
+          goalPos: stop.camPos.clone(),
+          goalTarget: stop.camTarget.clone()
+        };
+      }
+    }
+
+    function startTour() {
+      tourActive = true;
+      tourAutoPlaying = !reducedMotion;
+      goToTourStop(0);
+    }
+
+    tourModeBtn.addEventListener('click', () => {
+      if (tourActive) {
+        closeInspector();
+      } else {
+        startTour();
+      }
+    });
+
+    tourPrevBtn.addEventListener('click', () => goToTourStop(tourIndex - 1));
+    tourNextBtn.addEventListener('click', () => goToTourStop(tourIndex + 1));
+    tourPlayBtn.addEventListener('click', () => {
+      tourAutoPlaying = !tourAutoPlaying;
+      tourTimer = 0;
+      updateTourUI();
+    });
 
     function closeInspector() {
+      stopTour();
       inspectorCard.classList.remove('is-open');
       hotspotPins.forEach((p) => p.classList.remove('is-active'));
     }
@@ -2120,6 +2328,7 @@
     function openHotspot(idx) {
       const hs = hotspots[idx];
       if (!hs) return;
+      stopTour();
       if (walkMode) setWalkMode(false);
 
       hotspotPins.forEach((p, i) => p.classList.toggle('is-active', i === idx));
@@ -2151,6 +2360,7 @@
     function setCameraPreset(idx) {
       const preset = cameraPresets[idx];
       if (!preset) return;
+      stopTour();
       if (walkMode) setWalkMode(false);
       closeInspector();
       camButtons.forEach((btn, i) => btn.classList.toggle('is-active', i === idx));
@@ -2177,6 +2387,10 @@
 
     controls.addEventListener('start', () => {
       cameraTransition = null;
+      if (tourActive) {
+        tourAutoPlaying = false;
+        updateTourUI();
+      }
     });
 
     // Eye-Level Walkthrough Mode (WASD + Drag Look + Walkable Zone Collision)
@@ -2186,39 +2400,66 @@
     let isWalkLooking = false;
     let lastLookX = 0;
     let lastLookY = 0;
+    let savedOrbitState = null;
     const keysPressed = new Set();
 
     const walkModeBtn = document.getElementById('walkModeBtn');
     const walkBanner = document.getElementById('walkBanner');
 
     function isWalkablePoint(x, z) {
-      // 1. Central Pavilion Floor (avoiding central astrolabe plinth radius 0.72)
+      // 1. Central Pavilion Floor (avoid astrolabe plinth + 8 fluted columns)
       if (Math.abs(x) <= 2.65 && Math.abs(z) <= 2.65) {
-        return Math.hypot(x, z) > 0.78;
-      }
-      // 2. West Causeway Bridge connecting outer terrace to central pavilion
-      if (x >= -8.8 && x <= -2.6 && Math.abs(z) <= 0.68) {
+        if (Math.hypot(x, z) <= 0.78) return false;
+        for (const [cx, cz] of pavilionCols) {
+          if (Math.hypot(x - cx, z - cz) < 0.42) return false;
+        }
         return true;
       }
-      // 3. Outer Courtyard Promenade (outside the 8.85m stepwell rim, inside 16.3m cloister wall)
+      // 2. West Causeway Bridge (overlaps outer promenade at x = -8.85..-9.2 to eliminate dead zone)
+      if (x >= -9.2 && x <= -2.6 && Math.abs(z) <= 0.68) {
+        return true;
+      }
+      // 3. Outer Terrace & Courtyard Promenade (inside 16.3m cloister wall, outside 8.85m basin rim)
       const maxOuter = Math.max(Math.abs(x), Math.abs(z));
       if (maxOuter >= 8.85 && maxOuter <= 16.3) {
-        // Avoid the 4 corner chhatri plinths
+        // Block the 4 corner chhatri plinths
         const inCorner = (Math.abs(Math.abs(x) - 9.2) < 1.05) && (Math.abs(Math.abs(z) - 9.2) < 1.05);
-        return !inCorner;
+        if (inCorner) return false;
+
+        // Block the outer parapet coping wall (leaving the west causeway opening open at z ∈ [-0.72, 0.72])
+        const onWestEntry = x < -9.4 && Math.abs(z) <= 0.72;
+        if (!onWestEntry && maxOuter > 9.65 && maxOuter < 10.55) return false;
+
+        // Block the 8 carved shrine niches
+        for (const cfg of shrineConfigs) {
+          const dx = Math.abs(x - cfg.pos[0]);
+          const dz = Math.abs(z - cfg.pos[2]);
+          const northSouth = Math.abs(Math.cos(cfg.rotY)) > 0.5;
+          const halfX = northSouth ? 0.68 : 0.38;
+          const halfZ = northSouth ? 0.38 : 0.68;
+          if (dx < halfX && dz < halfZ) return false;
+        }
+        return true;
       }
       return false;
     }
 
     function setWalkMode(enable) {
+      if (enable === walkMode) return;
       walkMode = enable;
       walkModeBtn.textContent = walkMode ? 'Walk: On' : 'Walk: Off';
       walkModeBtn.classList.toggle('is-active', walkMode);
       walkBanner.classList.toggle('is-visible', walkMode);
       controls.enabled = !walkMode;
       cameraTransition = null;
+      isWalkLooking = false;
+      keysPressed.clear();
 
       if (walkMode) {
+        savedOrbitState = {
+          pos: camera.position.clone(),
+          target: controls.target.clone()
+        };
         closeInspector();
         camButtons.forEach((b) => b.classList.remove('is-active'));
         // Place visitor at eye level on the west causeway entrance facing the pavilion
@@ -2226,20 +2467,44 @@
         walkYaw = -Math.PI / 2;
         walkPitch = -0.03;
       } else {
-        controls.target.set(0, 1.35, 0);
-        controls.update();
+        const restorePos = savedOrbitState ? savedOrbitState.pos : cameraPresets[0].pos;
+        const restoreTarget = savedOrbitState ? savedOrbitState.target : cameraPresets[0].target;
+        savedOrbitState = null;
+        if (reducedMotion) {
+          camera.position.copy(restorePos);
+          controls.target.copy(restoreTarget);
+          controls.update();
+        } else {
+          cameraTransition = {
+            goalPos: restorePos.clone(),
+            goalTarget: restoreTarget.clone()
+          };
+        }
       }
     }
 
     walkModeBtn.addEventListener('click', () => setWalkMode(!walkMode));
 
     window.addEventListener('keydown', (e) => {
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
       const k = e.key.toLowerCase();
+      if (walkMode && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        e.preventDefault();
+      }
       keysPressed.add(k);
+
+      if (e.repeat) return;
       if (k === 'h') {
         toggleCinemaMode();
       } else if (k === 'f') {
         setWalkMode(!walkMode);
+      } else if (k === 't') {
+        if (tourActive) closeInspector();
+        else startTour();
+      } else if (k === 'r') {
+        setCameraPreset(0);
       } else if (['1', '2', '3', '4'].includes(k)) {
         setCameraPreset(parseInt(k, 10) - 1);
       }
@@ -2247,6 +2512,11 @@
 
     window.addEventListener('keyup', (e) => {
       keysPressed.delete(e.key.toLowerCase());
+    });
+
+    window.addEventListener('blur', () => {
+      keysPressed.clear();
+      isWalkLooking = false;
     });
 
     // 13. Interactive Raycasting on Water Basin + Walk Drag-Look
@@ -2272,6 +2542,10 @@
       lastLookY = e.clientY;
       walkYaw -= dx * 0.0032;
       walkPitch = THREE.MathUtils.clamp(walkPitch - dy * 0.0028, -1.05, 1.05);
+    });
+
+    window.addEventListener('pointercancel', () => {
+      isWalkLooking = false;
     });
 
     window.addEventListener('pointerup', (e) => {
@@ -2308,7 +2582,7 @@
       hotspotLayer.classList.toggle('is-hidden', !pinsVisible);
       pinsToggleBtn.textContent = pinsVisible ? 'Pins: On' : 'Pins: Off';
       pinsToggleBtn.classList.toggle('is-active', pinsVisible);
-      if (!pinsVisible) closeInspector();
+      if (!pinsVisible && !tourActive) closeInspector();
     });
 
     autoOrbitBtn.addEventListener('click', () => {
@@ -2342,7 +2616,7 @@
       bloomEnabled = !bloomEnabled;
       bloomPass.enabled = bloomEnabled;
       bloomToggleBtn.textContent = bloomEnabled ? 'Bloom: On' : 'Bloom: Off';
-      bloomToggleBtn.classList.toggle('is-active', !bloomEnabled);
+      bloomToggleBtn.classList.toggle('is-active', bloomEnabled);
     });
 
     // Project 3D Hotspot Anchors to Screen Space
@@ -2378,6 +2652,7 @@
     const _walkEuler = new THREE.Euler(0, 0, 0, 'YXZ');
     const _forward = new THREE.Vector3();
     const _right = new THREE.Vector3();
+    const _reflLookTarget = new THREE.Vector3();
 
     function renderPlanarReflection() {
       reflectCamera.fov = camera.fov;
@@ -2388,9 +2663,9 @@
 
       reflectCamera.position.set(camera.position.x, -camera.position.y, camera.position.z);
 
-      const lookTarget = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
+      _reflLookTarget.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
       reflectCamera.up.set(0, 1, 0);
-      reflectCamera.lookAt(lookTarget.x, -lookTarget.y, lookTarget.z);
+      reflectCamera.lookAt(_reflLookTarget.x, -_reflLookTarget.y, _reflLookTarget.z);
       reflectCamera.updateMatrixWorld();
 
       textureMatrix.copy(biasMatrix)
@@ -2428,6 +2703,14 @@
         if (val <= 6) { val = 6; solarDirSign = 1; }
         solarSlider.value = val.toFixed(2);
         updateSolarState(val);
+      }
+
+      // Guided Tour auto-advance
+      if (tourActive && tourAutoPlaying) {
+        tourTimer += dt;
+        if (tourTimer >= TOUR_INTERVAL) {
+          goToTourStop(tourIndex + 1);
+        }
       }
 
       // Astrolabe rotation & organic diya lamp flicker
@@ -2469,7 +2752,11 @@
         if (keysPressed.has('d') || keysPressed.has('arrowright')) moveR += 1;
         if (keysPressed.has('a') || keysPressed.has('arrowleft')) moveR -= 1;
 
-        if (moveF !== 0 || moveR !== 0) {
+        const isMoving = moveF !== 0 || moveR !== 0;
+        if (isMoving) {
+          const len = Math.hypot(moveF, moveR);
+          moveF /= len;
+          moveR /= len;
           const speed = 3.6 * dt;
           const stepX = (_forward.x * moveF + _right.x * moveR) * speed;
           const stepZ = (_forward.z * moveF + _right.z * moveR) * speed;
@@ -2481,7 +2768,8 @@
             camera.position.z += stepZ;
           }
         }
-        camera.position.y = 1.68 + (reducedMotion ? 0 : Math.sin(elapsed * 2.2) * 0.012);
+        const bobOffset = (isMoving && !reducedMotion) ? Math.sin(elapsed * 8.5) * 0.022 : 0;
+        camera.position.y = 1.68 + bobOffset;
       } else {
         if (cameraTransition) {
           const alpha = 1 - Math.exp(-4.5 * dt);
@@ -2499,6 +2787,7 @@
         controls.update();
       }
 
+      renderer.info.reset();
       renderPlanarReflection();
       composer.render();
       updateHotspotPositions();
